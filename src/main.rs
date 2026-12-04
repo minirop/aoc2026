@@ -3,9 +3,147 @@ use itertools::Itertools;
 use std::{collections::HashMap, fs::read_to_string};
 
 fn main() -> anyhow::Result<()> {
-    day03()?;
+    day04()?;
 
     Ok(())
+}
+
+fn day04() -> anyhow::Result<()> {
+    let mut content = read_to_string("day04.txt")?;
+
+    let mut result = 0;
+    let part1 = false;
+
+    if part1 {
+        for line in content.split("\n") {
+            if line.len() == 0 {
+                continue;
+            }
+
+            let letters = line
+                .bytes()
+                .sorted()
+                .unique()
+                .filter(|c| *c != b'?')
+                .collect::<Vec<_>>();
+            let count = letters.len();
+
+            let trimmed = line.trim_end_matches('?');
+            if count < 2 {
+                // ??? and ??b???? = 1 instruction
+                result += 1;
+            } else {
+                let mut iter = trimmed.bytes().collect::<Vec<_>>();
+                let instructions = replace_string_with(&mut iter, &letters);
+                result += instructions;
+            }
+        }
+    } else {
+        let content = content.replace("\n", "");
+        let content = content.as_bytes();
+
+        let len = content.len();
+        'outer: for i in 1..len {
+            for (a, b) in content[0..(len - i)].iter().zip(&content[i..]) {
+                if *a != b'?' && *b != b'?' && a != b {
+                    continue 'outer;
+                }
+            }
+
+            if potential_match(&content[0..(len - i)], &content[i..]) {
+                let mut new_content = vec![0u8; len];
+                new_content.copy_from_slice(&content);
+                let mut good = true;
+                let mut overlap_size = i;
+                while overlap_size < len {
+                    if !copy_overlap(&mut new_content, overlap_size) {
+                        good = false;
+                        break;
+                    }
+
+                    overlap_size += i;
+                }
+
+                if good {
+                    result = i;
+                    break;
+                }
+            }
+        }
+    }
+
+    println!("{result}");
+
+    Ok(())
+}
+
+fn copy_overlap(content: &mut Vec<u8>, offset: usize) -> bool {
+    let mut partial_content = vec![0u8; offset];
+    for i in 0..content.len() {
+        if content[i] != b'?' && content[i % offset] != b'?' && content[i] != content[i % offset] {
+            println!("abort overlapping");
+            return false;
+        }
+
+        partial_content[i % offset] = if content[i] != b'?' {
+            content[i]
+        } else {
+            content[i % offset]
+        };
+    }
+
+    let mut partial_content = partial_content.repeat((content.len() / offset) + 1);
+    partial_content.truncate(content.len());
+
+    if potential_match(content, &partial_content) {
+        content.swap_with_slice(partial_content.as_mut_slice());
+        true
+    } else {
+        false
+    }
+}
+
+fn potential_match(left: &[u8], right: &[u8]) -> bool {
+    let len = left.len();
+    for (a, b) in left.iter().zip(right) {
+        if *a != b'?' && *b != b'?' && a != b {
+            return false;
+        }
+    }
+
+    true
+}
+
+fn replace_string_with(text: &mut [u8], letters: &Vec<u8>) -> usize {
+    if let Some(index) = text.iter().position(|c| *c == b'?') {
+        let mut best = 99999;
+
+        for c in letters {
+            text[index] = *c;
+            // println!("testing: {}", str::from_utf8(text).unwrap());
+            let ret = replace_string_with(text, letters);
+            if ret < best {
+                // println!(
+                //     "BEST CURRENT ({best} -> {ret}): {}",
+                //     str::from_utf8(text).unwrap()
+                // );
+            }
+            text[index] = b'?';
+            best = best.min(ret);
+        }
+
+        return best;
+    }
+
+    let len = text.len();
+    for i in 1..len {
+        //println!("debug: {} vs {}", &text[0..(len - i)], &text[i..]);
+        if text[0..(len - i)] == text[i..] {
+            return i;
+        }
+    }
+
+    text.len()
 }
 
 fn day03() -> anyhow::Result<()> {
