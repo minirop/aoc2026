@@ -1,11 +1,102 @@
 #![allow(unused)]
 use itertools::Itertools;
-use std::{collections::HashMap, fs::read_to_string};
+use std::{
+    collections::{HashMap, HashSet},
+    fs::read_to_string,
+};
 
 fn main() -> anyhow::Result<()> {
-    day04()?;
+    day05()?;
 
     Ok(())
+}
+
+#[derive(Debug)]
+enum Operation {
+    Number(u64),
+    Mul(u64),
+    Div(u64),
+    Replace(String, String),
+    Octal,
+}
+
+fn day05() -> anyhow::Result<()> {
+    let content = read_to_string("day05.txt")?;
+    let content = content.trim();
+
+    let mut operations = vec![];
+
+    for line in content.split(" ") {
+        let data = line.trim_matches(&['[', ']']);
+
+        if data.starts_with('*') {
+            operations.push(Operation::Mul(data[1..].parse::<u64>()?));
+        } else if data.starts_with('/') {
+            operations.push(Operation::Div(data[1..].parse::<u64>()?));
+        } else if data == "bksp" {
+            operations.push(Operation::Div(10));
+        } else if data == "oct" {
+            operations.push(Operation::Octal);
+        } else if data.contains("->") {
+            let mut split = data.split("->");
+            let before = split.next().unwrap();
+            let after = split.next().unwrap();
+            operations.push(Operation::Replace(before.into(), after.into()));
+        } else {
+            operations.push(Operation::Number(data.parse::<u64>()?));
+        }
+    }
+
+    let mut values = HashSet::new();
+    values.insert(0);
+    // execute_operations(0, &operations, 3, &mut values); // day 1
+    execute_operations(0, &operations, 999999, &mut values); // day 2
+    let result = values.iter().sum::<u64>();
+    println!("{result}");
+
+    Ok(())
+}
+
+fn execute_operations(
+    value: u64,
+    operations: &Vec<Operation>,
+    depth: u64,
+    result: &mut HashSet<u64>,
+) {
+    if depth > 0 {
+        let old_value = value;
+        for op in operations {
+            let mut new_value = value;
+            match op {
+                Operation::Number(i) => {
+                    new_value = new_value * 10 + i;
+                }
+                Operation::Mul(i) => {
+                    new_value = value * i;
+                }
+                Operation::Div(i) => {
+                    new_value = new_value / i;
+                }
+                Operation::Replace(a, b) => {
+                    if new_value == 0 && a == "0" {
+                        new_value = b.parse::<u64>().unwrap();
+                    } else {
+                        new_value = format!("{new_value}").replace(a, b).parse::<u64>().unwrap();
+                    }
+                }
+                Operation::Octal => {
+                    new_value = format!("{new_value:o}").parse::<u64>().unwrap();
+                }
+            }
+
+            // if new_value != old_value { // day 1
+            if new_value < 10000 && !result.contains(&new_value) {
+                // day 2
+                result.insert(new_value);
+                execute_operations(new_value, operations, depth - 1, result);
+            }
+        }
+    }
 }
 
 fn day04() -> anyhow::Result<()> {
