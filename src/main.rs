@@ -6,9 +6,189 @@ use std::{
 };
 
 fn main() -> anyhow::Result<()> {
-    day05()?;
+    day06()?;
 
     Ok(())
+}
+
+const SIDE: usize = 41;
+fn day06() -> anyhow::Result<()> {
+    let content = read_to_string("day06.txt")?;
+    let part1 = false;
+
+    let mut links = HashMap::new();
+
+    for line in content.split("\n") {
+        if line.is_empty() {
+            continue;
+        }
+
+        let mut x = line.split("-");
+        let xxx = x.next();
+        let one = xxx.unwrap().parse::<u16>().unwrap();
+
+        let others = x.next().unwrap();
+        for y in others.split(",") {
+            let two = y.parse::<u16>().unwrap();
+
+            links.entry(one).or_insert(vec![]).push(two);
+            links.entry(two).or_insert(vec![]).push(one);
+        }
+    }
+
+    if part1 {
+        while links.len() > 1 {
+            let keys = links
+                .iter()
+                .filter(|(_, b)| b.len() < 4)
+                .map(|(a, _)| *a)
+                .collect::<Vec<_>>();
+
+            for entry in links.iter_mut() {
+                for k in &keys {
+                    entry.1.retain(|v| v != k);
+                }
+            }
+
+            for k in &keys {
+                links.remove(k);
+            }
+        }
+
+        println!("FOUND {:?}", links);
+    } else {
+        let mut grid = [[0u16; SIDE]; SIDE];
+        let mut done: Vec<u16> = vec![];
+
+        for y in 0..SIDE {
+            for x in 0..SIDE {
+                let value = if x == 0 {
+                    if y == 0 {
+                        // top left
+                        let entry = links
+                            .iter()
+                            .find(|(a, b)| b.len() == 2 && !done.contains(&a));
+                        done.push(*entry.unwrap().0);
+                        *entry.unwrap().0
+                    } else if y == SIDE - 1 {
+                        // bottom left
+                        let top = grid[y - 1][x];
+                        let entry = links
+                            .iter()
+                            .find(|(a, b)| b.len() == 2 && b.contains(&top) && !done.contains(&a));
+                        done.push(*entry.unwrap().0);
+                        *entry.unwrap().0
+                    } else {
+                        // left side
+                        let top = grid[y - 1][x];
+                        let entry = links
+                            .iter()
+                            .find(|(a, b)| b.len() == 3 && b.contains(&top) && !done.contains(&a));
+                        done.push(*entry.unwrap().0);
+                        *entry.unwrap().0
+                    }
+                } else if x == SIDE - 1 {
+                    if y == 0 {
+                        // top right
+                        let left = grid[y][x - 1];
+                        let entry = links
+                            .iter()
+                            .find(|(a, b)| b.len() == 2 && b.contains(&left) && !done.contains(&a));
+                        done.push(*entry.unwrap().0);
+                        *entry.unwrap().0
+                    } else if y == SIDE - 1 {
+                        // bottom right
+                        let left = grid[y][x - 1];
+                        let top = grid[y - 1][x];
+                        let entry = links.iter().find(|(a, b)| {
+                            b.len() == 2
+                                && b.contains(&top)
+                                && b.contains(&left)
+                                && !done.contains(&a)
+                        });
+                        done.push(*entry.unwrap().0);
+                        *entry.unwrap().0
+                    } else {
+                        // right side
+                        let left = grid[y][x - 1];
+                        let top = grid[y - 1][x];
+                        let entry = links.iter().find(|(a, b)| {
+                            b.len() == 3
+                                && b.contains(&top)
+                                && b.contains(&left)
+                                && !done.contains(&a)
+                        });
+                        done.push(*entry.unwrap().0);
+                        *entry.unwrap().0
+                    }
+                } else {
+                    if y == 0 {
+                        // top row
+                        let left = grid[y][x - 1];
+                        let entry = links
+                            .iter()
+                            .find(|(a, b)| b.len() == 3 && b.contains(&left) && !done.contains(&a));
+                        done.push(*entry.unwrap().0);
+                        *entry.unwrap().0
+                    } else if y == SIDE - 1 {
+                        // bottom row
+                        let left = grid[y][x - 1];
+                        let top = grid[y - 1][x];
+                        let entry = links.iter().find(|(a, b)| {
+                            b.len() == 3
+                                && b.contains(&top)
+                                && b.contains(&left)
+                                && !done.contains(&a)
+                        });
+                        done.push(*entry.unwrap().0);
+                        *entry.unwrap().0
+                    } else {
+                        // middle
+                        let left = grid[y][x - 1];
+                        let top = grid[y - 1][x];
+                        let entry = links.iter().find(|(a, b)| {
+                            b.len() == 4
+                                && b.contains(&top)
+                                && b.contains(&left)
+                                && !done.contains(&a)
+                        });
+                        done.push(*entry.unwrap().0);
+                        *entry.unwrap().0
+                    }
+                };
+
+                grid[y][x] = value;
+            }
+        }
+
+        let mut done = done;
+        done.sort();
+        done.dedup();
+        if done.len() == SIDE * SIDE {
+            for (y, r) in grid.iter().enumerate() {
+                for (x, v) in r.iter().enumerate() {
+                    if *v == 0 || *v == 1 || *v == 2 || *v == 3 {
+                        println!("0°)   {v} => {x} x {y}");
+                        println!("90°)  {v} => {} x {}", SIDE - y, x);
+                        println!("180°) {v} => {} x {}", SIDE - x, SIDE - y);
+                        println!("270°) {v} => {} x {}", y, SIDE - x);
+                    }
+                }
+            }
+        }
+    }
+
+    Ok(())
+}
+
+fn print_grid(grid: &[[u16; SIDE]; SIDE]) {
+    for y in grid {
+        for x in y {
+            print!("{x:04} ");
+        }
+        println!();
+    }
+    println!("--------------");
 }
 
 #[derive(Debug)]
