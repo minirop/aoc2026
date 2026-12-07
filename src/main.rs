@@ -1,12 +1,86 @@
 #![allow(unused)]
 use itertools::Itertools;
+use regex::Regex;
 use std::{
     collections::{HashMap, HashSet},
     fs::read_to_string,
 };
 
 fn main() -> anyhow::Result<()> {
-    day06()?;
+    day07()?;
+
+    Ok(())
+}
+
+#[derive(Debug, Clone)]
+enum Action {
+    IsAt(i64, i64),
+    IsOffset(String, i64, i64),
+    IsBetween(String, String),
+}
+
+fn day07() -> anyhow::Result<()> {
+    let content = std::fs::read_to_string("day07.txt").unwrap();
+    let is_at = Regex::new("([A-Z]+) is at ([0-9]+),([0-9]+)").unwrap();
+    let is_offset = Regex::new("([A-Z]+) is ([+-][0-9]+),([+-][0-9]+) from ([A-Z]+)").unwrap();
+    let is_between = Regex::new("([A-Z]+) is between ([A-Z]+) and ([A-Z]+)").unwrap();
+    let mut actions = HashMap::new();
+    for line in content.split("\n") {
+        if line.is_empty() {
+            continue;
+        }
+        if is_at.is_match(line) {
+            let caps = is_at.captures(line).unwrap();
+            actions.insert(
+                caps[1].to_string(),
+                Action::IsAt(
+                    caps[2].parse::<i64>().unwrap(),
+                    caps[3].parse::<i64>().unwrap(),
+                ),
+            );
+        } else if is_offset.is_match(line) {
+            let caps = is_offset.captures(line).unwrap();
+            actions.insert(
+                caps[1].to_string(),
+                Action::IsOffset(
+                    caps[4].to_string(),
+                    caps[2].parse::<i64>().unwrap(),
+                    caps[3].parse::<i64>().unwrap(),
+                ),
+            );
+        } else if is_between.is_match(line) {
+            let caps = is_between.captures(line).unwrap();
+            actions.insert(
+                caps[1].to_string(),
+                Action::IsBetween(caps[2].to_string(), caps[3].to_string()),
+            );
+        }
+    }
+
+    loop {
+        if let Some(Action::IsAt(x, y)) = actions.get("SHOVEL") {
+            break;
+        }
+        let prev = actions.clone();
+        for action in actions.iter_mut() {
+            match action.1 {
+                Action::IsAt(_, _) => {}
+                Action::IsOffset(target, px, py) => {
+                    if let Some(Action::IsAt(x, y)) = prev.get(target) {
+                        *action.1 = Action::IsAt(*x + *px, *y + *py);
+                    }
+                }
+                Action::IsBetween(l, r) => {
+                    if let Some(Action::IsAt(x1, y1)) = prev.get(l)
+                        && let Some(Action::IsAt(x2, y2)) = prev.get(r)
+                    {
+                        *action.1 = Action::IsAt((x1 + x2) / 2, (y1 + y2) / 2);
+                    }
+                }
+            }
+        }
+    }
+    println!("SHOVEL: {:?}", actions.get("SHOVEL"));
 
     Ok(())
 }
