@@ -7,9 +7,338 @@ use std::{
 };
 
 fn main() -> anyhow::Result<()> {
-    day08()?;
+    day09()?;
 
     Ok(())
+}
+
+const LEFT: u8 = 1;
+const RIGHT: u8 = 2;
+const TOP: u8 = 4;
+const BOTTOM: u8 = 8;
+fn day09() -> anyhow::Result<()> {
+    let content = std::fs::read_to_string("day09.txt").unwrap();
+
+    let mut grid = content
+        .split("\n")
+        .map(|l| l.bytes().collect::<Vec<_>>())
+        .filter(|v| v.len() != 0)
+        .collect::<Vec<_>>();
+
+    loop {
+        let mut modified = false;
+        for y in 0..grid.len() {
+            for x in 0..grid[0].len() {
+                if grid[y][x] != b'.' {
+                    continue;
+                }
+
+                let mut blocks = 0u8;
+                if x == 0 || !check_left(grid[y][x - 1]) {
+                    blocks |= LEFT;
+                }
+                if x == grid[y].len() - 1 || !check_right(grid[y][x + 1]) {
+                    blocks |= RIGHT;
+                }
+                if y == 0 || !check_top(grid[y - 1][x]) {
+                    blocks |= TOP;
+                }
+                if y == grid.len() - 1 || !check_bottom(grid[y + 1][x]) {
+                    blocks |= BOTTOM;
+                }
+
+                let mut blocks2 = 0u8;
+                if x == 0 || !check_left2(grid[y][x - 1]) {
+                    blocks2 |= LEFT;
+                }
+                if x == grid[y].len() - 1 || !check_right2(grid[y][x + 1]) {
+                    blocks2 |= RIGHT;
+                }
+                if y == 0 || !check_top2(grid[y - 1][x]) {
+                    blocks2 |= TOP;
+                }
+                if y == grid.len() - 1 || !check_bottom2(grid[y + 1][x]) {
+                    blocks2 |= BOTTOM;
+                }
+
+                if blocks.count_ones() == 2 {
+                    grid[y][x] = match blocks {
+                        3 => b'|',
+                        5 => b'F',
+                        6 => b'7',
+                        9 => b'L',
+                        10 => b'J',
+                        12 => b'-',
+                        x => panic!("todo {x}"),
+                    };
+                    modified = true;
+                } else {
+                    if blocks2.count_ones() == 2 {
+                        grid[y][x] = match blocks2 {
+                            3 => b'|',
+                            5 => b'F',
+                            6 => b'7',
+                            9 => b'L',
+                            10 => b'J',
+                            12 => b'-',
+                            x => panic!("todo2 {x}"),
+                        };
+                        modified = true;
+                    }
+                }
+            }
+        }
+
+        if !modified {
+            break;
+        }
+    }
+
+    let mut time = 0;
+    for y in 0..grid.len() {
+        for x in 0..grid[0].len() {
+            let base = match grid[y][x] {
+                b'|' => 2,
+                b'-' => 3,
+                b'F' => 5,
+                b'7' => 7,
+                b'L' => 11,
+                b'J' => 13,
+                b'.' => 0,
+                b'#' => 0,
+                x => panic!("todo: {}", x as char),
+            };
+
+            time += base * (y + x * 1000 + 1);
+        }
+    }
+
+    println!("Part1: {time}");
+
+    fill_grid(&mut grid, 0, 0);
+
+    Ok(())
+}
+
+const TILES: [(u8, u8); 6] = [
+    (b'|', (TOP + BOTTOM)),
+    (b'-', (LEFT + RIGHT)),
+    (b'F', (BOTTOM + RIGHT)),
+    (b'7', (LEFT + BOTTOM)),
+    (b'L', (TOP + RIGHT)),
+    (b'J', (LEFT + TOP)),
+];
+fn fill_grid(grid: &mut Vec<Vec<u8>>, mut x: usize, mut y: usize) {
+    let width = grid[0].len();
+    let height = grid.len();
+    'outer: while y < height {
+        while x < width {
+            if grid[y][x] == b'.' {
+                break 'outer;
+            }
+            x += 1;
+        }
+
+        x = 0;
+        y += 1;
+    }
+
+    if y >= height {
+        check_loop(grid.clone());
+        return;
+    }
+
+    let mut blocks = 0u8;
+    if x == 0 || !check_left(grid[y][x - 1]) {
+        blocks |= LEFT;
+    }
+    if x == grid[y].len() - 1 || !check_right(grid[y][x + 1]) {
+        blocks |= RIGHT;
+    }
+    if y == 0 || !check_top(grid[y - 1][x]) {
+        blocks |= TOP;
+    }
+    if y == grid.len() - 1 || !check_bottom(grid[y + 1][x]) {
+        blocks |= BOTTOM;
+    }
+    let blocks2 = (!blocks) & 0b1111;
+
+    let mut blocks3 = 0u8;
+    if x == 0 || !check_left2(grid[y][x - 1]) {
+        blocks3 |= LEFT;
+    }
+    if x == grid[y].len() - 1 || !check_right2(grid[y][x + 1]) {
+        blocks3 |= RIGHT;
+    }
+    if y == 0 || !check_top2(grid[y - 1][x]) {
+        blocks3 |= TOP;
+    }
+    if y == grid.len() - 1 || !check_bottom2(grid[y + 1][x]) {
+        blocks3 |= BOTTOM;
+    }
+    let blocks4 = (!blocks3) & 0b1111;
+
+    for (t, mask) in TILES {
+        if (blocks4 & mask) == blocks4 && (blocks2 & mask) == mask {
+            grid[y][x] = t;
+            fill_grid(grid, x + 1, y);
+        }
+    }
+
+    grid[y][x] = b'.';
+}
+
+fn check_loop(ggrid: Vec<Vec<u8>>) {
+    let mut grid = ggrid.clone();
+    let mut x = 0;
+    let mut y = 0;
+    let mut direction = TOP;
+
+    while grid[y][x] != b' ' {
+        let b = grid[y][x];
+        grid[y][x] = b' ';
+        match b {
+            b'|' => {
+                if direction == TOP {
+                    y -= 1;
+                } else {
+                    assert_eq!(direction, BOTTOM);
+                    y += 1;
+                }
+            }
+            b'-' => {
+                if direction == LEFT {
+                    x -= 1;
+                } else {
+                    assert_eq!(direction, RIGHT);
+                    x += 1;
+                }
+            }
+            b'F' => {
+                if direction == LEFT {
+                    y += 1;
+                    direction = BOTTOM;
+                } else {
+                    assert_eq!(direction, TOP);
+                    x += 1;
+                    direction = RIGHT;
+                }
+            }
+            b'7' => {
+                if direction == RIGHT {
+                    y += 1;
+                    direction = BOTTOM;
+                } else {
+                    assert_eq!(direction, TOP);
+                    x -= 1;
+                    direction = LEFT;
+                }
+            }
+            b'L' => {
+                if direction == LEFT {
+                    y -= 1;
+                    direction = TOP;
+                } else {
+                    assert_eq!(direction, BOTTOM);
+                    x += 1;
+                    direction = RIGHT;
+                }
+            }
+            b'J' => {
+                if direction == RIGHT {
+                    y -= 1;
+                    direction = TOP;
+                } else {
+                    assert_eq!(direction, BOTTOM);
+                    x -= 1;
+                    direction = LEFT;
+                }
+            }
+            x => panic!("todo: '{}'", x as char),
+        }
+    }
+
+    let res = grid
+        .iter()
+        .filter(|v| v.iter().filter(|c| **c != b' ' && **c != b'#').count() > 0)
+        .count();
+
+    if res == 0 {
+        let mut time = 0;
+        for y in 0..ggrid.len() {
+            for x in 0..ggrid[0].len() {
+                let base = match ggrid[y][x] {
+                    b'|' => 2,
+                    b'-' => 3,
+                    b'F' => 5,
+                    b'7' => 7,
+                    b'L' => 11,
+                    b'J' => 13,
+                    b'.' => 0,
+                    b'#' => 0,
+                    x => panic!("todo: '{}'", x as char),
+                };
+
+                time += base * (y + x * 1000 + 1);
+            }
+        }
+
+        println!("Part2: {time}");
+        panic!();
+    }
+}
+
+fn print_grid_09(grid: &Vec<Vec<u8>>) {
+    for line in grid {
+        for b in line {
+            print!("{}", *b as char);
+        }
+        println!();
+    }
+}
+
+const TOP_BYTES: [u8; 4] = [b'|', b'.', b'F', b'7'];
+fn check_top(byte: u8) -> bool {
+    check_against(byte, &TOP_BYTES)
+}
+
+const BOTTOM_BYTES: [u8; 4] = [b'|', b'.', b'J', b'L'];
+fn check_bottom(byte: u8) -> bool {
+    check_against(byte, &BOTTOM_BYTES)
+}
+
+const LEFT_BYTES: [u8; 4] = [b'-', b'.', b'L', b'F'];
+fn check_left(byte: u8) -> bool {
+    check_against(byte, &LEFT_BYTES)
+}
+
+const RIGHT_BYTES: [u8; 4] = [b'-', b'.', b'J', b'7'];
+fn check_right(byte: u8) -> bool {
+    check_against(byte, &RIGHT_BYTES)
+}
+
+const TOP_BYTES2: [u8; 3] = [b'|', b'F', b'7'];
+fn check_top2(byte: u8) -> bool {
+    check_against(byte, &TOP_BYTES2)
+}
+
+const BOTTOM_BYTES2: [u8; 3] = [b'|', b'J', b'L'];
+fn check_bottom2(byte: u8) -> bool {
+    check_against(byte, &BOTTOM_BYTES2)
+}
+
+const LEFT_BYTES2: [u8; 3] = [b'-', b'L', b'F'];
+fn check_left2(byte: u8) -> bool {
+    check_against(byte, &LEFT_BYTES2)
+}
+
+const RIGHT_BYTES2: [u8; 3] = [b'-', b'J', b'7'];
+fn check_right2(byte: u8) -> bool {
+    check_against(byte, &RIGHT_BYTES2)
+}
+
+fn check_against(byte: u8, against: &[u8]) -> bool {
+    against.contains(&byte)
 }
 
 fn day08() -> anyhow::Result<()> {
