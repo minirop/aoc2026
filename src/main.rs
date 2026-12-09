@@ -7,7 +7,45 @@ use std::{
 };
 
 fn main() -> anyhow::Result<()> {
-    day07()?;
+    day08()?;
+
+    Ok(())
+}
+
+fn day08() -> anyhow::Result<()> {
+    let content = std::fs::read_to_string("day08.txt").unwrap();
+    let mut iter = content.split("\n");
+    let mut seed = iter.next().unwrap().split(": ").nth(1).unwrap().to_string();
+    let start = iter
+        .next()
+        .unwrap()
+        .split(": ")
+        .nth(1)
+        .unwrap()
+        .parse::<usize>()?
+        - 1;
+    let length = iter
+        .next()
+        .unwrap()
+        .split(": ")
+        .nth(1)
+        .unwrap()
+        .parse::<usize>()?;
+
+    let mut offset = 0;
+    let mut size = 1;
+    while seed.len() < start + length {
+        let substr = seed[offset..(offset + size)]
+            .chars()
+            .rev()
+            .collect::<String>();
+        seed.push_str(&substr);
+
+        offset += 1;
+        size += 1;
+    }
+
+    println!("{}", &seed[start..(start + length)]);
 
     Ok(())
 }
