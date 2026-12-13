@@ -7,7 +7,201 @@ use std::{
 };
 
 fn main() -> anyhow::Result<()> {
-    day09()?;
+    day11()?;
+
+    Ok(())
+}
+
+enum Operand {
+    Acc,
+    Int(i64),
+}
+
+enum Inequality {
+    Greater(i64),
+    Lower(i64),
+}
+
+enum Day11Operation {
+    Add(Operand, Operand, Option<Inequality>),
+    Sub(Operand, Operand, Option<Inequality>),
+}
+
+fn day11() -> anyhow::Result<()> {
+    let content = std::fs::read_to_string("day11.txt").unwrap();
+
+    let regex =
+        Regex::new("acc = (-?[0-9]+|acc) (\\+|\\-) (-?[0-9]+|acc)( if acc ([<>]) (-?[0-9]+))?")
+            .unwrap();
+
+    let mut operations = vec![];
+    for line in content.split("\n") {
+        if let Some(caps) = regex.captures(line) {
+            let left = match &caps[1] {
+                "acc" => Operand::Acc,
+                val => Operand::Int(val.parse::<i64>()?),
+            };
+            let right = match &caps[3] {
+                "acc" => Operand::Acc,
+                val => Operand::Int(val.parse::<i64>()?),
+            };
+
+            let condition = if caps.get(4).is_none() {
+                None
+            } else {
+                let operand = caps[6].parse::<i64>()?;
+                Some(match &caps[5] {
+                    "<" => Inequality::Lower(operand),
+                    ">" => Inequality::Greater(operand),
+                    _ => unreachable!(),
+                })
+            };
+
+            let action = match &caps[2] {
+                "+" => Day11Operation::Add(left, right, condition),
+                "-" => Day11Operation::Sub(left, right, condition),
+                _ => unreachable!(),
+            };
+            operations.push(action);
+        }
+    }
+
+    let part1 = false;
+    if part1 {
+        for mut acc in vec![413] {
+            //let mut acc = 481i64;
+
+            for action in &operations {
+                acc = match action {
+                    Day11Operation::Add(left, right, inequality) => {
+                        let exec = if let Some(sign) = inequality {
+                            match sign {
+                                Inequality::Greater(x) => acc > *x,
+                                Inequality::Lower(x) => acc < *x,
+                            }
+                        } else {
+                            true
+                        };
+
+                        if exec {
+                            let left = match left {
+                                Operand::Acc => acc,
+                                Operand::Int(i) => *i,
+                            };
+
+                            let right = match right {
+                                Operand::Acc => acc,
+                                Operand::Int(i) => *i,
+                            };
+                            left + right
+                        } else {
+                            acc
+                        }
+                    }
+                    Day11Operation::Sub(left, right, inequality) => {
+                        let exec = if let Some(sign) = inequality {
+                            match sign {
+                                Inequality::Greater(x) => acc > *x,
+                                Inequality::Lower(x) => acc < *x,
+                            }
+                        } else {
+                            true
+                        };
+
+                        if exec {
+                            let left = match left {
+                                Operand::Acc => acc,
+                                Operand::Int(i) => *i,
+                            };
+
+                            let right = match right {
+                                Operand::Acc => acc,
+                                Operand::Int(i) => *i,
+                            };
+                            left - right
+                        } else {
+                            acc
+                        }
+                    }
+                };
+            }
+
+            println!("{acc}");
+        }
+    } else {
+        let mut values = HashSet::from([2026i64]);
+
+        for action in operations.iter().rev() {
+            let mut new_values = HashSet::new();
+            for current in &values {
+                let (prev_value, inequality) = match action {
+                    Day11Operation::Add(left, right, inequality) => {
+                        let i = match left {
+                            // acc = acc + i
+                            Operand::Acc => {
+                                let Operand::Int(i) = right else {
+                                    unreachable!()
+                                };
+
+                                i
+                            }
+                            // acc = i + acc
+                            Operand::Int(i) => i,
+                        };
+
+                        let prev_value = current - i;
+                        (prev_value, inequality)
+                    }
+                    Day11Operation::Sub(left, right, inequality) => match left {
+                        // acc = acc - i
+                        Operand::Acc => {
+                            let Operand::Int(i) = right else {
+                                unreachable!()
+                            };
+
+                            let prev_value = current + i;
+                            (prev_value, inequality)
+                        }
+                        // acc = i - acc
+                        Operand::Int(i) => {
+                            let prev_value = i - current;
+                            (prev_value, inequality)
+                        }
+                    },
+                };
+
+                if let Some(condition) = inequality {
+                    let exec = match condition {
+                        Inequality::Greater(x) => prev_value > *x,
+                        Inequality::Lower(x) => prev_value < *x,
+                    };
+                    if exec {
+                        new_values.insert(prev_value);
+                    }
+                    let no_touch = match condition {
+                        Inequality::Greater(x) => current <= x,
+                        Inequality::Lower(x) => current >= x,
+                    };
+                    if no_touch {
+                        new_values.insert(*current);
+                    }
+                } else {
+                    new_values.insert(prev_value);
+                };
+            }
+
+            values = new_values;
+        }
+
+        println!("{} values", values.len());
+        println!("{values:?}");
+    }
+
+    Ok(())
+}
+
+fn day10() -> anyhow::Result<()> {
+    let content = std::fs::read_to_string("day10.txt").unwrap();
 
     Ok(())
 }
